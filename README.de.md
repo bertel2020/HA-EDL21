@@ -46,16 +46,15 @@ entfernen (bzw. in HACS deinstallieren) und neu starten.
 
 ## Hinweis: Abhängigkeiten
 
-`pysml` verlangt `bitstring` ohne Obergrenze. Mit `bitstring` 5.0 schlägt das
-Parsen der Telegramme fehl (`module 'bitstring' has no attribute
-'ConstBitStream'`), die Verbindung wird dann ständig neu aufgebaut. Deshalb
-fixiert diese Integration `bitstring==4.4.0` in der `manifest.json`. Ein
-Fehler mit diesem Text bedeutet, dass eine andere Integration eine neuere
-Version erzwingt.
+Wie Home Assistant 2026.12 verwendet diese Integration `pysml==0.1.9`, das
+`bitstring` ab 5.0 braucht. Mit einem älteren `bitstring` schlägt das Parsen der
+Telegramme fehl (`module 'bitstring' has no attribute 'Reader'`), die Verbindung
+wird dann ständig neu aufgebaut. Ein Fehler mit diesem Text bedeutet, dass eine
+andere Integration eine ältere Version erzwingt.
 
 ## Voraussetzungen
 
-Home Assistant 2026.10 oder neuer (Geräteauswahl und Options-Flow). Die Integration
+Home Assistant 2026.12 oder neuer. Die Integration
 `usb` wird automatisch als Abhängigkeit geladen.
 
 ## Installation
@@ -143,6 +142,10 @@ für die Richtigkeit, Vollständigkeit und Verfügbarkeit der Zählerwerte über
 werden. **Die Werte sind keine geeichten Messwerte und dürfen nicht zur Abrechnung
 verwendet werden; maßgeblich ist allein der Zähler des Messstellenbetreibers.** Die
 Integration liest den Zähler nur aus und schreibt nichts zurück.
+
+## Änderungen
+
+Siehe [CHANGELOG.md](CHANGELOG.md) (englisch: [CHANGELOG.en.md](CHANGELOG.en.md)).
 
 ## Lizenz
 

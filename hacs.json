@@ -1,7 +1,7 @@
 {
   "name": "EDL21",
   "render_readme": true,
-  "homeassistant": "2026.10.0",
+  "homeassistant": "2026.12.0",
   "zip_release": true,
   "filename": "edl21.zip"
 }

@@ -1,0 +1,63 @@
+name: Release
+
+# Pushing a tag "v<manifest version>" validates the code and creates the GitHub
+# release: notes from CHANGELOG.md plus the support footer, and the ZIP that
+# HACS installs (hacs.json: zip_release).
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Validate
+    uses: ./.github/workflows/validate.yml
+
+  release:
+    name: Create release
+    needs: validate
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+      - name: Check tag against manifest version
+        run: |
+          manifest_version=$(python3 -c "import json; print(json.load(open('custom_components/edl21/manifest.json'))['version'])")
+          if [ "v${manifest_version}" != "${GITHUB_REF_NAME}" ]; then
+            echo "::error::Tag ${GITHUB_REF_NAME} does not match manifest version ${manifest_version}"
+            exit 1
+          fi
+      - name: Extract release notes from CHANGELOG.md
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          awk -v v="$version" '
+            index($0, "## " v " ") == 1 { found=1; next }
+            found && /^## / { exit }
+            found { print }
+          ' CHANGELOG.md > release-notes.md
+          if [ ! -s release-notes.md ]; then
+            echo "::error::No CHANGELOG.md section found for ${version}"
+            exit 1
+          fi
+      - name: Append support footer
+        run: cat .github/release-footer.md >> release-notes.md
+      - name: Build the HACS ZIP
+        # The download count of this asset is the HACS "Downloads" number.
+        run: |
+          (cd custom_components/edl21 && zip -r -q "$GITHUB_WORKSPACE/edl21.zip" . -x "*__pycache__*" "*.pyc" "*.DS_Store")
+      - name: Create GitHub release with the ZIP
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          prerelease=""
+          case "${GITHUB_REF_NAME}" in *-*) prerelease="--prerelease" ;; esac
+          gh release create "${GITHUB_REF_NAME}" edl21.zip \
+            --title "${GITHUB_REF_NAME}" \
+            --notes-file release-notes.md \
+            --verify-tag \
+            ${prerelease:---latest}

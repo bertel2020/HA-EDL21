@@ -44,15 +44,15 @@ remove `custom_components/edl21` (or uninstall via HACS) and restart.
 
 ## Note: dependencies
 
-`pysml` requires `bitstring` without an upper bound. With `bitstring` 5.0,
-parsing telegrams fails (`module 'bitstring' has no attribute
-'ConstBitStream'`) and the connection is re-established over and over. This
-integration therefore pins `bitstring==4.4.0` in `manifest.json`. An error
-with this text means another integration forces a newer version.
+Like Home Assistant 2026.12, this integration uses `pysml==0.1.9`, which needs
+`bitstring` 5.0 or newer. With an older `bitstring`, parsing telegrams fails
+(`module 'bitstring' has no attribute 'Reader'`) and the connection is
+re-established over and over. An error with this text means another integration
+forces an older version.
 
 ## Requirements
 
-Home Assistant 2026.10 or newer (device picker and options flow). The `usb`
+Home Assistant 2026.12 or newer. The `usb`
 integration is loaded automatically as a dependency.
 
 ## Installation
@@ -137,6 +137,10 @@ given for error-free operation or for the correctness, completeness or availabil
 of the meter values. **The values are not calibrated measurements and must not be
 used for billing; only the meter of your metering point operator is authoritative.**
 The integration only reads the meter and never writes back.
+
+## Changelog
+
+See [CHANGELOG.en.md](CHANGELOG.en.md) (German: [CHANGELOG.md](CHANGELOG.md)).
 
 ## License
 
