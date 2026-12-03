@@ -44,7 +44,7 @@ remove `custom_components/edl21` (or uninstall via HACS) and restart.
 
 ## Note: dependencies
 
-Like Home Assistant 2026.12, this integration uses `pysml==0.1.9`, which needs
+Like Home Assistant 2026.12, this integration uses `pysml` 0.1.9 or newer, which needs
 `bitstring` 5.0 or newer. With an older `bitstring`, parsing telegrams fails
 (`module 'bitstring' has no attribute 'Reader'`) and the connection is
 re-established over and over. An error with this text means another integration

@@ -46,7 +46,7 @@ entfernen (bzw. in HACS deinstallieren) und neu starten.
 
 ## Hinweis: Abhängigkeiten
 
-Wie Home Assistant 2026.12 verwendet diese Integration `pysml==0.1.9`, das
+Wie Home Assistant 2026.12 verwendet diese Integration `pysml` ab 0.1.9, das
 `bitstring` ab 5.0 braucht. Mit einem älteren `bitstring` schlägt das Parsen der
 Telegramme fehl (`module 'bitstring' has no attribute 'Reader'`), die Verbindung
 wird dann ständig neu aufgebaut. Ein Fehler mit diesem Text bedeutet, dass eine

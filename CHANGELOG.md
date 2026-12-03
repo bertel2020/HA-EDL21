@@ -2,12 +2,12 @@
 
 > English version: [CHANGELOG.en.md](CHANGELOG.en.md)
 
-## 1.3.2 - 2026-12-03
+## 1.4.0 - 2026-12-03
 
 ### Geändert
 
 - **Voraussetzung:** Home Assistant 2026.12 oder neuer.
-- **Abhängigkeiten:** `pysml==0.1.9` wie in Home Assistant, dazu `bitstring>=5.0`.
+- **Abhängigkeiten:** `pysml>=0.1.9` passend zu Home Assistant, dazu `bitstring>=5.0`.
 - **Installation:** HACS installiert die Integration aus der `edl21.zip` des Releases.
 
 ### Behoben
