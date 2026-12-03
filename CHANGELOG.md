@@ -2,7 +2,7 @@
 
 > English version: [CHANGELOG.en.md](CHANGELOG.en.md)
 
-## Unveröffentlicht
+## 1.4.1 - 2026-12-03
 
 ### Neu
 
