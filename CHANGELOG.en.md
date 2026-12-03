@@ -2,6 +2,21 @@
 
 > Deutsche Version: [CHANGELOG.md](CHANGELOG.md)
 
+## Unreleased
+
+### New
+
+- **“Reading head” device:** the “Test connection” button now belongs to its own device per entry.
+
+### Fixed
+
+- **Connection:**
+  - Connecting is retried after errors such as “host unreachable”, DNS failures or a missing USB device.
+  - Reloading or removing an entry no longer leaves an old connection or HTTP polling behind.
+- **Values:** the first new value after an outage is taken over immediately.
+- **Diagnostic sensors:** known meters have them after a restart, even without a telegram.
+- **Setup:** invalid ports and device names are reported; IPv6 addresses are accepted.
+
 ## 1.4.0 - 2026-12-03
 
 ### Changed

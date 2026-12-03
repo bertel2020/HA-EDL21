@@ -42,6 +42,11 @@
       }
     }
   },
+  "device": {
+    "reader": {
+      "name": "{title} Lesekopf"
+    }
+  },
   "entity": {
     "sensor": {
       "absolute_active_instantaneous_power": {

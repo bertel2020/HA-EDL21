@@ -2,6 +2,21 @@
 
 > English version: [CHANGELOG.en.md](CHANGELOG.en.md)
 
+## Unveröffentlicht
+
+### Neu
+
+- **Gerät „Lesekopf“:** Der Button „Verbindung testen“ gehört jetzt zu einem eigenen Gerät je Eintrag.
+
+### Behoben
+
+- **Verbindung:**
+  - Nach Fehlern wie „Host nicht erreichbar“, DNS-Fehlern oder einem fehlenden USB-Gerät wird weiter versucht zu verbinden.
+  - Beim Neuladen oder Entfernen bleibt keine alte Verbindung oder HTTP-Abfrage mehr zurück.
+- **Werte:** Nach einem Ausfall wird der erste neue Wert sofort übernommen.
+- **Diagnose-Sensoren:** Für bekannte Zähler sind sie nach einem Neustart auch ohne Telegramm da.
+- **Einrichtung:** Ungültige Ports und Gerätenamen werden gemeldet; IPv6-Adressen werden akzeptiert.
+
 ## 1.4.0 - 2026-12-03
 
 ### Geändert

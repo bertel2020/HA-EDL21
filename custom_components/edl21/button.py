@@ -7,9 +7,10 @@ from homeassistant.components.button import ButtonEntity, ButtonEntityDescriptio
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .const import CONF_SERIAL_PORT, DOMAIN, TEST_TIMEOUT
+from .const import CONF_SERIAL_PORT, DOMAIN, READER_PREFIX, TEST_TIMEOUT
 
 MESSAGES = {
     "en": {
@@ -56,6 +57,11 @@ class EDL21TestButton(ButtonEntity):
         """Initialize the button."""
         self._entry = config_entry
         self._attr_unique_id = f"{config_entry.entry_id}_test_connection"
+        self._attr_device_info = DeviceInfo(
+            identifiers={(DOMAIN, f"{READER_PREFIX}{config_entry.entry_id}")},
+            translation_key="reader",
+            translation_placeholders={"title": config_entry.title},
+        )
 
     async def async_press(self) -> None:
         """Run the test."""

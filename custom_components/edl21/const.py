@@ -6,6 +6,9 @@ LOGGER = logging.getLogger(__package__)
 
 DOMAIN = "edl21"
 
+# Device identifier prefix of the reading head (meters use their server ID).
+READER_PREFIX = "reader_"
+
 CONF_SERIAL_PORT = "serial_port"
 CONF_UPDATE_INTERVAL = "update_interval"
 CONF_MIN_CHANGE = "min_change"

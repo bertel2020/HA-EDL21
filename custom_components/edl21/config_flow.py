@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from ipaddress import IPv6Address
 from typing import Any
 from urllib.parse import urlparse
 
@@ -50,22 +51,39 @@ TCP_SCHEMA = vol.Schema(
 
 async def _async_validate(serial_port: str) -> str | None:
     """Return an error key if the port is obviously unusable."""
-    url = urlparse(serial_port)
+    try:
+        url = urlparse(serial_port)
+        tcp_port = url.port if url.scheme == "socket" else None
+    except ValueError:
+        return "invalid_port"
     if url.scheme == "socket":
-        if not url.hostname or not url.port:
+        if not url.hostname or not tcp_port:
             return "invalid_port"
         try:
             async with asyncio.timeout(5):
-                _, writer = await asyncio.open_connection(url.hostname, url.port)
+                _, writer = await asyncio.open_connection(url.hostname, tcp_port)
         except OSError, TimeoutError:
             return "cannot_connect"
         writer.close()
         return None
-    if url.scheme in ("http", "https"):
+    if "://" in serial_port:  # HTTP and other serial URLs
         return None
-    if serial_port.startswith("/") and not await asyncio.to_thread(_path_exists, serial_port):
+    if not serial_port.startswith("/") or not await asyncio.to_thread(_path_exists, serial_port):
         return "cannot_connect"
     return None
+
+
+def _url_host(host: str) -> str | None:
+    """Return the host as written in a URL (IPv6 in brackets), None if invalid."""
+    host = host.strip()
+    if ":" in host:
+        try:
+            return f"[{IPv6Address(host.removeprefix('[').removesuffix(']'))}]"
+        except ValueError:
+            return None
+    if not host or any(char in host for char in "/?#@[] "):
+        return None
+    return host
 
 
 def _path_exists(path: str) -> bool:
@@ -172,9 +190,9 @@ class EDL21ConfigFlow(ConfigFlow, domain=DOMAIN):
         """Enter a ser2net / TCP address."""
         errors: dict[str, str] = {}
         if user_input is not None:
-            host = user_input[CONF_HOST].strip()
+            host = _url_host(user_input[CONF_HOST])
             port = int(user_input[CONF_PORT])
-            if not host or "/" in host or ":" in host.strip("[]"):
+            if host is None:
                 errors["base"] = "invalid_port"
             else:
                 result = await self._async_finish(f"socket://{host}:{port}")

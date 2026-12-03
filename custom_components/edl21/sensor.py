@@ -23,6 +23,7 @@ from homeassistant.const import (
     UnitOfPower,
 )
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.dispatcher import (
@@ -32,6 +33,7 @@ from homeassistant.helpers.dispatcher import (
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.util.dt import utcnow
+from serialx import SerialException
 from sml import SmlGetListResponse
 from sml.asyncio import SmlProtocol
 
@@ -48,6 +50,7 @@ from .const import (
     DOMAIN,
     LOGGER,
     NO_DATA_ISSUE_AFTER,
+    READER_PREFIX,
     SIGNAL_EDL21_AVAILABILITY,
     SIGNAL_EDL21_DIAGNOSTICS,
     SIGNAL_EDL21_TELEGRAM,
@@ -381,6 +384,7 @@ async def async_setup_entry(
     config_entry.async_on_unload(
         async_track_time_interval(hass, api.async_check, timedelta(seconds=CHECK_INTERVAL))
     )
+    api.add_known_meters()
     await api.connect()
 
 
@@ -431,9 +435,33 @@ class EDL21:
         self._diagnostic_ids: set[str] = set()
         self._hass = hass
         self._async_add_entities = async_add_entities
+        self._entry_id = config_entry.entry_id
+        self._closed = False
+        self._connecting: set[asyncio.Task] = set()
         self._proto = SmlProtocol(self.serial_port)
         self._proto.add_listener(self.event, ["SmlGetListResponse"])
         LOGGER.debug("Initialized EDL21 on %s", self.serial_port)
+
+    @callback
+    def add_known_meters(self) -> None:
+        """Create the diagnostic sensors of known meters before any telegram."""
+        devices = dr.async_entries_for_config_entry(dr.async_get(self._hass), self._entry_id)
+        entities: list[SensorEntity] = []
+        for device in devices:
+            for domain, meter_id in device.identifiers:
+                if domain == DOMAIN and not meter_id.startswith(READER_PREFIX):
+                    entities.extend(self._diagnostic_entities(meter_id))
+        if entities:
+            self._async_add_entities(entities)
+
+    def _diagnostic_entities(self, electricity_id: str) -> list[SensorEntity]:
+        if electricity_id in self._diagnostic_ids:
+            return []
+        self._diagnostic_ids.add(electricity_id)
+        return [
+            EDL21DiagnosticEntity(self, electricity_id, description, value_fn)
+            for description, value_fn in DIAGNOSTIC_SENSORS
+        ]
 
     async def connect(self) -> None:
         """Connect to an EDL21 reader."""
@@ -441,11 +469,24 @@ class EDL21:
         if hasattr(impl, "_reconnect"):
             original = impl._reconnect  # noqa: SLF001
 
-            async def counted(*args, **kwargs):
+            async def guarded(*args, **kwargs):
+                # pysml only retries after a few error types and may still be
+                # waiting to connect when the entry is unloaded.
+                if self._closed:
+                    return
                 self.reconnects += 1
-                await original(*args, **kwargs)
+                task = asyncio.current_task()
+                self._connecting.add(task)
+                try:
+                    await original(*args, **kwargs)
+                except (OSError, SerialException) as exc:
+                    LOGGER.warning("Cannot connect to %s: %s", self.serial_port, exc)
+                    if not self._closed:
+                        self._hass.loop.create_task(impl._reconnect())  # noqa: SLF001
+                finally:
+                    self._connecting.discard(task)
 
-            impl._reconnect = counted  # noqa: SLF001
+            impl._reconnect = guarded  # noqa: SLF001
         await self._proto.connect(self._hass.loop)
         self.reconnects = 0  # the initial connect is not a reconnect
 
@@ -469,9 +510,14 @@ class EDL21:
 
     async def disconnect(self) -> None:
         """Stop reading so unloading or removing the entry frees the port."""
+        self._closed = True
         ir.async_delete_issue(self._hass, DOMAIN, self._issue_id)
         impl = self._proto._impl  # noqa: SLF001
         impl._running = False  # noqa: SLF001
+        for task in list(self._connecting):
+            task.cancel()
+        if poll := getattr(impl, "_task", None):  # HTTP polling
+            poll.cancel()
         if hasattr(impl, "_disconnect"):
             await impl._disconnect()  # noqa: SLF001
 
@@ -522,13 +568,7 @@ class EDL21:
             return
         electricity_id = electricity_id.replace(" ", "")
 
-        new_entities: list[SensorEntity] = []
-        if electricity_id not in self._diagnostic_ids:
-            self._diagnostic_ids.add(electricity_id)
-            new_entities.extend(
-                EDL21DiagnosticEntity(self, electricity_id, description, value_fn)
-                for description, value_fn in DIAGNOSTIC_SENSORS
-            )
+        new_entities = self._diagnostic_entities(electricity_id)
 
         for telegram in message_body.get("valList", []):
             if not (obis := telegram.get("objName")):
@@ -615,6 +655,7 @@ class EDL21Entity(SensorEntity):
         self._obis = obis
         self._telegram = telegram
         self._last_update = utcnow()
+        self._outdated = False  # take the next value after an outage unfiltered
         self.entity_description = entity_description
         self._attr_unique_id = f"{electricity_id}_{obis}"
         self._attr_device_info = _device_info(electricity_id)
@@ -634,30 +675,35 @@ class EDL21Entity(SensorEntity):
                 return
             if self._obis != telegram.get("objName"):
                 return
-            if self._telegram == telegram:
-                return
-
             now = utcnow()
-            static = self._obis in STATIC_OBIS or isinstance(telegram.get("value"), str)
-            if not static and now - self._last_update < self._api.min_time:
-                return
-            if (
-                self._api.min_change
-                and self.entity_description.device_class == SensorDeviceClass.POWER
-            ):
-                try:
-                    delta = abs(float(telegram.get("value")) - float(self._telegram.get("value")))
-                except TypeError, ValueError:
-                    delta = None
-                if delta is not None and delta < self._api.min_change:
+            if not self._outdated:
+                if self._telegram == telegram:
                     return
+                static = self._obis in STATIC_OBIS or isinstance(telegram.get("value"), str)
+                if not static and now - self._last_update < self._api.min_time:
+                    return
+                if (
+                    self._api.min_change
+                    and self.entity_description.device_class == SensorDeviceClass.POWER
+                ):
+                    try:
+                        delta = abs(
+                            float(telegram.get("value")) - float(self._telegram.get("value"))
+                        )
+                    except TypeError, ValueError:
+                        delta = None
+                    if delta is not None and delta < self._api.min_change:
+                        return
 
+            self._outdated = False
             self._telegram = telegram
             self._last_update = now
             self.async_write_ha_state()
 
         @callback
         def handle_availability() -> None:
+            if not self._api.available:
+                self._outdated = True
             self.async_write_ha_state()
 
         self.async_on_remove(

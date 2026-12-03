@@ -42,6 +42,11 @@
       }
     }
   },
+  "device": {
+    "reader": {
+      "name": "{title} reading head"
+    }
+  },
   "entity": {
     "sensor": {
       "absolute_active_instantaneous_power": {
