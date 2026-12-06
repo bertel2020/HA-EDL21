@@ -179,3 +179,24 @@ async def test_diagnostics_while_setup_retries(hass: HomeAssistant) -> None:
         await hass.config_entries.async_setup(entry.entry_id)
     assert entry.state is ConfigEntryState.SETUP_RETRY
     assert (await async_get_config_entry_diagnostics(hass, entry))["running"] is False
+
+
+async def test_unexpected_error_in_reconnect_is_retried(hass: HomeAssistant, sml) -> None:
+    """Any exception during a reconnect is logged and retried, not lost."""
+    impl = sml.proto._impl  # noqa: SLF001
+    original = impl._reconnect  # noqa: SLF001  # replaced by the guard during setup
+    entry = await _setup(hass)
+    original.side_effect = [ValueError("bad url"), None]
+    await impl._reconnect()  # noqa: SLF001
+    await hass.async_block_till_done()
+    assert original.call_count == 2
+    assert entry.runtime_data.reconnects == 1  # only the successful one counts
+
+
+async def test_reconnect_without_transport_is_not_counted(hass: HomeAssistant, sml) -> None:
+    """pysml may swallow an error and leave no transport; that is no reconnect."""
+    entry = await _setup(hass)
+    impl = sml.proto._impl  # noqa: SLF001
+    impl._transport = None  # noqa: SLF001
+    await impl._reconnect()  # noqa: SLF001
+    assert entry.runtime_data.reconnects == 0

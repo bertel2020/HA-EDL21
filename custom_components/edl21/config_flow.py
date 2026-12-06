@@ -37,6 +37,7 @@ from .const import (
 CONF_HOST = "host"
 CONF_PORT = "port"
 DEFAULT_TCP_PORT = 2000
+SUPPORTED_SCHEMES = {"socket", "tcp", "rfc2217", "http", "https"}
 
 USB_SCHEMA = probatio.Schema({probatio.Required(CONF_SERIAL_PORT): SerialPortSelector()})
 TCP_SCHEMA = probatio.Schema(
@@ -66,7 +67,9 @@ async def _async_validate(serial_port: str) -> str | None:
             return "cannot_connect"
         writer.close()
         return None
-    if "://" in serial_port:  # HTTP and other serial URLs
+    if "://" in serial_port:
+        if url.scheme not in SUPPORTED_SCHEMES:
+            return "invalid_port"
         return None
     if not serial_port.startswith("/") or not await asyncio.to_thread(_path_exists, serial_port):
         return "cannot_connect"

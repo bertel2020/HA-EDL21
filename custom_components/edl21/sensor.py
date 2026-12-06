@@ -35,7 +35,6 @@ from homeassistant.helpers.dispatcher import (
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.typing import StateType
 from homeassistant.util.dt import utcnow
-from serialx import SerialException
 from sml import SmlGetListResponse
 from sml.asyncio import SmlProtocol
 
@@ -449,6 +448,12 @@ class EDL21:
         self.add_known_meters()
 
     @callback
+    def forget_meter(self, electricity_id: str) -> None:
+        """Forget a removed meter so its entities are created again on its next telegram."""
+        self._diagnostic_ids.discard(electricity_id)
+        self._registered_obis = {k for k in self._registered_obis if k[0] != electricity_id}
+
+    @callback
     def detach(self) -> None:
         """Stop creating entities, called before the platform is unloaded."""
         self._async_add_entities = None
@@ -491,16 +496,21 @@ class EDL21:
                 # waiting to connect when the entry is unloaded.
                 if self._closed:
                     return
-                self.reconnects += 1
                 task = asyncio.current_task()
                 if task:
                     self._connecting.add(task)
                 try:
                     await original(*args, **kwargs)
-                except (OSError, SerialException) as exc:
+                    # pysml swallows some errors itself and leaves no transport
+                    if getattr(impl, "_transport", True) is not None:
+                        self.reconnects += 1
+                except Exception as exc:  # noqa: BLE001
                     LOGGER.warning("Cannot connect to %s: %s", self.serial_port, exc)
                     if not self._closed:
-                        self._hass.loop.create_task(impl._reconnect())  # noqa: SLF001
+                        self._hass.async_create_background_task(
+                            impl._reconnect(),  # noqa: SLF001
+                            f"edl21 reconnect {self.serial_port}",
+                        )
                 finally:
                     self._connecting.discard(task)
 

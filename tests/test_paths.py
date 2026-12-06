@@ -44,6 +44,8 @@ def _state(hass: HomeAssistant, unique_id: str = ENTITY):
 async def test_validate_socket(tmp_path) -> None:
     """Sockets are checked by connecting; serial URLs and paths are checked cheaply."""
     assert await _async_validate("socket://:2000") == "invalid_port"
+    assert await _async_validate("sokcet://1.2.3.4:2000") == "invalid_port"
+    assert await _async_validate("http://meter.invalid/sml") is None
     writer = MagicMock()
     with patch(OPEN, return_value=(None, writer)):
         assert await _async_validate("socket://1.2.3.4:2000") is None
@@ -109,9 +111,40 @@ async def test_button_reports_not_ready_and_timeout(hass: HomeAssistant, sml) ->
 # --- integration and diagnostics -------------------------------------------
 
 
-async def test_device_removal_is_allowed(hass: HomeAssistant) -> None:
-    """The meter device can be removed from the UI."""
-    assert await async_remove_config_entry_device(hass, MagicMock(), MagicMock())
+def _device(identifier: str) -> MagicMock:
+    device = MagicMock()
+    device.identifiers = {(DOMAIN, identifier)}
+    return device
+
+
+async def test_reader_device_cannot_be_removed(hass: HomeAssistant, sml) -> None:
+    """The reading head device (test button) stays."""
+    entry = await _setup(hass)
+    assert not await async_remove_config_entry_device(
+        hass, entry, _device(f"reader_{entry.entry_id}")
+    )
+
+
+async def test_removed_meter_is_recreated_on_next_telegram(hass: HomeAssistant, sml) -> None:
+    """Removing an active meter does not leave it without sensors."""
+    entry = await _setup(hass)
+    sml([POWER])
+    await hass.async_block_till_done()
+    registry = er.async_get(hass)
+    for entity in er.async_entries_for_config_entry(registry, entry.entry_id):
+        if entity.unique_id.startswith("0a0145_"):
+            registry.async_remove(entity.entity_id)
+    assert await async_remove_config_entry_device(hass, entry, _device("0a0145"))
+    sml([POWER])
+    await hass.async_block_till_done()
+    assert registry.async_get_entity_id("sensor", DOMAIN, "0a0145_1-0:16.7.0*255")
+    assert registry.async_get_entity_id("sensor", DOMAIN, "0a0145_last_telegram")
+
+
+async def test_removal_without_runtime_data(hass: HomeAssistant) -> None:
+    """A device of an entry that never started can be removed."""
+    entry = MockConfigEntry(domain=DOMAIN, data={"serial_port": "socket://1.2.3.4:2000"})
+    assert await async_remove_config_entry_device(hass, entry, _device("0a0145"))
 
 
 async def test_diagnostics_of_running_entry(hass: HomeAssistant, sml) -> None:

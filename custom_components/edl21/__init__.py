@@ -9,7 +9,7 @@ from homeassistant.exceptions import ConfigEntryNotReady
 from homeassistant.helpers.device_registry import DeviceEntry
 from homeassistant.helpers.event import async_track_time_interval
 
-from .const import CHECK_INTERVAL, CONF_SERIAL_PORT
+from .const import CHECK_INTERVAL, CONF_SERIAL_PORT, DOMAIN, READER_PREFIX
 from .sensor import EDL21
 
 PLATFORMS = [Platform.BUTTON, Platform.SENSOR]
@@ -43,5 +43,11 @@ async def async_unload_entry(hass: HomeAssistant, config_entry: ConfigEntry) -> 
 async def async_remove_config_entry_device(
     hass: HomeAssistant, config_entry: ConfigEntry, device_entry: DeviceEntry
 ) -> bool:
-    """Allow removing the meter device from the UI."""
+    """Allow removing meter devices from the UI, but not the reading head."""
+    meter_ids = [i for domain, i in device_entry.identifiers if domain == DOMAIN]
+    if any(i.startswith(READER_PREFIX) for i in meter_ids):
+        return False
+    if api := getattr(config_entry, "runtime_data", None):
+        for meter_id in meter_ids:
+            api.forget_meter(meter_id)
     return True
