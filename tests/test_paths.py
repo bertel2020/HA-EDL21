@@ -20,7 +20,7 @@ from custom_components.edl21.sensor import EDL21
 
 OPEN = "custom_components.edl21.config_flow.asyncio.open_connection"
 POWER = {"objName": "1-0:16.7.0*255", "value": 250, "unit": "W"}
-ENTITY = "0a0145_1-0:16.7.0*255"
+ENTITY = "1EBZ0100001234_1-0:16.7.0*255"
 
 
 async def _setup(hass: HomeAssistant, **options) -> MockConfigEntry:
@@ -132,19 +132,19 @@ async def test_removed_meter_is_recreated_on_next_telegram(hass: HomeAssistant, 
     await hass.async_block_till_done()
     registry = er.async_get(hass)
     for entity in er.async_entries_for_config_entry(registry, entry.entry_id):
-        if entity.unique_id.startswith("0a0145_"):
+        if entity.unique_id.startswith("1EBZ0100001234_"):
             registry.async_remove(entity.entity_id)
-    assert await async_remove_config_entry_device(hass, entry, _device("0a0145"))
+    assert await async_remove_config_entry_device(hass, entry, _device("1EBZ0100001234"))
     sml([POWER])
     await hass.async_block_till_done()
-    assert registry.async_get_entity_id("sensor", DOMAIN, "0a0145_1-0:16.7.0*255")
-    assert registry.async_get_entity_id("sensor", DOMAIN, "0a0145_last_telegram")
+    assert registry.async_get_entity_id("sensor", DOMAIN, "1EBZ0100001234_1-0:16.7.0*255")
+    assert registry.async_get_entity_id("sensor", DOMAIN, "1EBZ0100001234_last_telegram")
 
 
 async def test_removal_without_runtime_data(hass: HomeAssistant) -> None:
     """A device of an entry that never started can be removed."""
     entry = MockConfigEntry(domain=DOMAIN, data={"serial_port": "socket://1.2.3.4:2000"})
-    assert await async_remove_config_entry_device(hass, entry, _device("0a0145"))
+    assert await async_remove_config_entry_device(hass, entry, _device("1EBZ0100001234"))
 
 
 async def test_diagnostics_of_running_entry(hass: HomeAssistant, sml) -> None:
@@ -160,7 +160,7 @@ async def test_diagnostics_of_running_entry(hass: HomeAssistant, sml) -> None:
 # --- telegrams -------------------------------------------------------------
 
 
-def _message(vals, server_id="0a 01 45") -> SmlGetListResponse:
+def _message(vals, server_id="1 EBZ01 0000 1234") -> SmlGetListResponse:
     msg = SmlGetListResponse.__new__(SmlGetListResponse)
     dict.update(msg, serverId=server_id, valList=vals)
     return msg
@@ -211,7 +211,7 @@ async def test_non_numeric_value_is_written_as_text(hass: HomeAssistant, sml) ->
     await _setup(hass)
     sml([{"objName": "1-0:96.5.0*255", "value": b"ab"}])
     await hass.async_block_till_done()
-    assert _state(hass, "0a0145_1-0:96.5.0*255").state == "b'ab'"
+    assert _state(hass, "1EBZ0100001234_1-0:96.5.0*255").state == "b'ab'"
 
 
 async def test_diagnostic_sensor_follows_telegrams(hass: HomeAssistant, sml, freezer) -> None:
@@ -219,13 +219,13 @@ async def test_diagnostic_sensor_follows_telegrams(hass: HomeAssistant, sml, fre
     await _setup(hass)
     sml([POWER])
     await hass.async_block_till_done()
-    first = _state(hass, "0a0145_last_telegram").state
+    first = _state(hass, "1EBZ0100001234_last_telegram").state
 
     freezer.tick(timedelta(seconds=90))
     sml([POWER])
     async_fire_time_changed(hass)
     await hass.async_block_till_done()
-    assert _state(hass, "0a0145_last_telegram").state != first
+    assert _state(hass, "1EBZ0100001234_last_telegram").state != first
 
 
 async def test_button_texts_are_translated(hass: HomeAssistant, sml) -> None:
@@ -236,9 +236,7 @@ async def test_button_texts_are_translated(hass: HomeAssistant, sml) -> None:
     button.hass = hass
     for language, expected in (("de", "Der Leser läuft noch nicht."), ("fr", "not running yet")):
         hass.config.language = language
-        with patch(
-            "custom_components.edl21.button.persistent_notification.async_create"
-        ) as notify:
+        with patch("custom_components.edl21.button.persistent_notification.async_create") as notify:
             await button.async_press()
         assert expected in notify.call_args.args[1]
 
@@ -249,7 +247,7 @@ async def test_no_entities_created_while_unloading(hass: HomeAssistant, sml) -> 
     sml([POWER])
     before = set(hass.states.async_entity_ids())
     assert await async_unload_entry(hass, entry)
-    sml([POWER], server_id="0b 02 46")
+    sml([POWER], server_id="1 EBZ01 0000 5678")
     assert set(hass.states.async_entity_ids()) == before
 
 
@@ -261,3 +259,14 @@ async def test_telegram_after_disconnect_is_ignored(hass: HomeAssistant, sml) ->
     sml([POWER])
     assert entry.runtime_data.last_telegram == last
 
+
+async def test_frequency_and_angles_have_statistics() -> None:
+    """Supply frequency and phase angles are recorded as measurements."""
+    from homeassistant.components.sensor import SensorDeviceClass, SensorStateClass  # noqa: PLC0415
+
+    from custom_components.edl21.sensor import SENSORS  # noqa: PLC0415
+
+    freq = SENSORS["1-0:14.7.0*255"]
+    assert freq.device_class is SensorDeviceClass.FREQUENCY
+    for key in ("1-0:14.7.0*255", "1-0:81.7.1*255", "1-0:81.7.26*255"):
+        assert SENSORS[key].state_class is SensorStateClass.MEASUREMENT

@@ -128,7 +128,9 @@ async def test_first_value_after_outage(hass: HomeAssistant, sml, freezer) -> No
     await hass.async_block_till_done()
     sml([{**ENERGY, "value": 200}])
     await hass.async_block_till_done()
-    entity_id = er.async_get(hass).async_get_entity_id("sensor", DOMAIN, "0a0145_1-0:1.8.0*255")
+    entity_id = er.async_get(hass).async_get_entity_id(
+        "sensor", DOMAIN, "1EBZ0100001234_1-0:1.8.0*255"
+    )
     assert hass.states.get(entity_id).state == "200"
 
 
@@ -137,12 +139,14 @@ async def test_devices_without_telegram(hass: HomeAssistant, sml) -> None:
     entry = MockConfigEntry(domain=DOMAIN, data={"serial_port": "socket://1.2.3.4:2000"})
     entry.add_to_hass(hass)
     devices = dr.async_get(hass)
-    devices.async_get_or_create(config_entry_id=entry.entry_id, identifiers={(DOMAIN, "0a0145")})
+    devices.async_get_or_create(
+        config_entry_id=entry.entry_id, identifiers={(DOMAIN, "1EBZ0100001234")}
+    )
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
 
     registry = er.async_get(hass)
-    assert registry.async_get_entity_id("sensor", DOMAIN, "0a0145_reconnects")
+    assert registry.async_get_entity_id("sensor", DOMAIN, "1EBZ0100001234_reconnects")
     button = registry.async_get_entity_id("button", DOMAIN, f"{entry.entry_id}_test_connection")
     reader = devices.async_get(registry.async_get(button).device_id)
     assert reader.identifiers == {(DOMAIN, f"reader_{entry.entry_id}")}

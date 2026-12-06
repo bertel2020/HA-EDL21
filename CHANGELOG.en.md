@@ -12,6 +12,8 @@
 
 ### Changed
 
+- **Sensors:** supply frequency and phase angles now have a state class and are kept in long-term statistics; supply frequency has the frequency device class.
+- **Performance:** each value is sent only to its own sensor instead of to all of them.
 - **Start without a connection:** if the reading head is unreachable at startup, Home Assistant reports “will retry” instead of showing the entry as loaded.
 - **Dependencies:** `pysml` 0.1.9 and 0.1.10 are supported (`>=0.1.9,<0.2`), plus `pyserial`, which pysml 0.1.9 needs but does not declare.
 - **Setup:** the step for USB devices is now called `serial`. Unknown URL schemes are rejected as an invalid port.

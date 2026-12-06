@@ -24,7 +24,7 @@ def sml():
             _disconnect=AsyncMock(), _reconnect=AsyncMock()
         )
 
-        def feed(vals, server_id="0a 01 45"):
+        def feed(vals, server_id="1 EBZ01 0000 1234"):
             msg = SmlGetListResponse.__new__(SmlGetListResponse)
             dict.update(msg, serverId=server_id, valList=vals)
             proto.add_listener.call_args.args[0](msg)

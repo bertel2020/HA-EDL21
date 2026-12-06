@@ -172,6 +172,8 @@ SENSOR_TYPES: tuple[SensorEntityDescription, ...] = (
     SensorEntityDescription(
         key="1-0:14.7.0*255",
         translation_key="supply_frequency",
+        state_class=SensorStateClass.MEASUREMENT,
+        device_class=SensorDeviceClass.FREQUENCY,
     ),
     # C=15: Active power absolute
     # D=7: Instantaneous value
@@ -282,22 +284,27 @@ SENSOR_TYPES: tuple[SensorEntityDescription, ...] = (
     SensorEntityDescription(
         key="1-0:81.7.1*255",
         translation_key="u_l2_u_l1_phase_angle",
+        state_class=SensorStateClass.MEASUREMENT,
     ),
     SensorEntityDescription(
         key="1-0:81.7.2*255",
         translation_key="u_l3_u_l1_phase_angle",
+        state_class=SensorStateClass.MEASUREMENT,
     ),
     SensorEntityDescription(
         key="1-0:81.7.4*255",
         translation_key="u_l1_i_l1_phase_angle",
+        state_class=SensorStateClass.MEASUREMENT,
     ),
     SensorEntityDescription(
         key="1-0:81.7.15*255",
         translation_key="u_l2_i_l2_phase_angle",
+        state_class=SensorStateClass.MEASUREMENT,
     ),
     SensorEntityDescription(
         key="1-0:81.7.26*255",
         translation_key="u_l3_i_l3_phase_angle",
+        state_class=SensorStateClass.MEASUREMENT,
     ),
     # C=96: Electricity-related service entries
     SensorEntityDescription(
@@ -446,6 +453,10 @@ class EDL21:
         """Start creating entities and add the sensors of known meters."""
         self._async_add_entities = async_add_entities
         self.add_known_meters()
+
+    def telegram_signal(self, electricity_id: str, obis: str) -> str:
+        """Dispatcher signal of one value of one meter."""
+        return f"{self.signal_telegram}_{electricity_id}_{obis}"
 
     @callback
     def forget_meter(self, electricity_id: str) -> None:
@@ -612,7 +623,9 @@ class EDL21:
                 continue
 
             if (electricity_id, obis) in self._registered_obis:
-                async_dispatcher_send(self._hass, self.signal_telegram, electricity_id, telegram)
+                async_dispatcher_send(
+                    self._hass, self.telegram_signal(electricity_id, obis), telegram
+                )
             elif obis not in self._OBIS_BLACKLIST:
                 entity_description = SENSORS.get(obis)
                 if entity_description is None:
@@ -719,12 +732,8 @@ class EDL21Entity(SensorEntity):
         """Run when entity about to be added to hass."""
 
         @callback
-        def handle_telegram(electricity_id: str, telegram: dict[str, Any]) -> None:
+        def handle_telegram(telegram: dict[str, Any]) -> None:
             """Update attributes from last received telegram for this object."""
-            if self._electricity_id != electricity_id:
-                return
-            if self._obis != telegram.get("objName"):
-                return
             now = utcnow()
             if not self._outdated:
                 if self._telegram == telegram:
@@ -757,7 +766,11 @@ class EDL21Entity(SensorEntity):
             self.async_write_ha_state()
 
         self.async_on_remove(
-            async_dispatcher_connect(self.hass, self._api.signal_telegram, handle_telegram)
+            async_dispatcher_connect(
+                self.hass,
+                self._api.telegram_signal(self._electricity_id, self._obis),
+                handle_telegram,
+            )
         )
         self.async_on_remove(
             async_dispatcher_connect(self.hass, self._api.signal_availability, handle_availability)

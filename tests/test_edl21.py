@@ -93,12 +93,12 @@ async def test_sensors_availability_and_removal(hass: HomeAssistant, sml, freeze
 
     registry = er.async_get(hass)
     unique_ids = {e.unique_id: e for e in registry.entities.values()}
-    assert "0a0145_1-0:16.7.0*255" in unique_ids
+    assert "1EBZ0100001234_1-0:16.7.0*255" in unique_ids
     # unknown OBIS: registered but disabled by default
-    assert unique_ids["0a0145_1-0:99.99.9*255"].disabled
+    assert unique_ids["1EBZ0100001234_1-0:99.99.9*255"].disabled
     assert hass.states.get("sensor.smart_meter_last_telegram") is not None
 
-    power = unique_ids["0a0145_1-0:16.7.0*255"].entity_id
+    power = unique_ids["1EBZ0100001234_1-0:16.7.0*255"].entity_id
     assert hass.states.get(power).state == "250"
 
     # identifiers are written on change, ignoring the update interval
@@ -106,7 +106,7 @@ async def test_sensors_availability_and_removal(hass: HomeAssistant, sml, freeze
     await hass.async_block_till_done()
     sml([{"objName": "1-0:0.2.0*1", "value": "v2"}])
     await hass.async_block_till_done()
-    firmware = registry.async_get_entity_id("sensor", DOMAIN, "0a0145_1-0:0.2.0*1")
+    firmware = registry.async_get_entity_id("sensor", DOMAIN, "1EBZ0100001234_1-0:0.2.0*1")
     assert hass.states.get(firmware).state == "v2"
 
     freezer.tick(timedelta(seconds=400))
@@ -152,12 +152,12 @@ async def test_diagnostics_button_and_multiple_meters(hass: HomeAssistant, sml) 
     """Reconnect counter, test button and two meters on one reading head."""
     entry = await _setup(hass)
     sml([POWER])
-    sml([POWER], server_id="0b 02 46")
+    sml([POWER], server_id="1 EBZ01 0000 5678")
     await hass.async_block_till_done()
     registry = er.async_get(hass)
     uids = {e.unique_id for e in registry.entities.values()}
-    assert {"0a0145_last_telegram", "0b0246_last_telegram"} <= uids
-    assert {"0a0145_1-0:16.7.0*255", "0b0246_1-0:16.7.0*255"} <= uids
+    assert {"1EBZ0100001234_last_telegram", "1EBZ0100005678_last_telegram"} <= uids
+    assert {"1EBZ0100001234_1-0:16.7.0*255", "1EBZ0100005678_1-0:16.7.0*255"} <= uids
 
     # the initial connect is not counted, later ones are
     assert entry.runtime_data.reconnects == 0
