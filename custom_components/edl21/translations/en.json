@@ -30,6 +30,9 @@
         "description": "Select the serial device of the reading head. Prefer the stable /dev/serial/by-id/… entry.",
         "data": {
           "serial_port": "Device"
+        },
+        "data_description": {
+          "serial_port": "Serial device of the reading head, e.g. /dev/serial/by-id/…"
         }
       },
       "tcp": {
@@ -38,6 +41,10 @@
         "data": {
           "host": "Host",
           "port": "Port"
+        },
+        "data_description": {
+          "host": "Host name or IP address of the ser2net server",
+          "port": "TCP port of the ser2net server (default 2000)"
         }
       }
     }

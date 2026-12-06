@@ -30,6 +30,9 @@
         "description": "Wähle das serielle Gerät des Lesekopfs. Bevorzuge den stabilen Eintrag /dev/serial/by-id/….",
         "data": {
           "serial_port": "Gerät"
+        },
+        "data_description": {
+          "serial_port": "Serielles Gerät des Lesekopfs, z. B. /dev/serial/by-id/…"
         }
       },
       "tcp": {
@@ -38,6 +41,10 @@
         "data": {
           "host": "Host",
           "port": "Port"
+        },
+        "data_description": {
+          "host": "Hostname oder IP-Adresse des ser2net-Servers",
+          "port": "TCP-Port des ser2net-Servers (Standard 2000)"
         }
       }
     }
