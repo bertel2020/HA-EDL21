@@ -194,5 +194,19 @@
       "title": "No data from the smart meter",
       "description": "EDL21 has received no data from the reading head on {port} for over 10 minutes. Check the reading head, the USB/ser2net connection and the configured port. The issue disappears once data arrives again."
     }
+  },
+  "exceptions": {
+    "test_connection_title": {
+      "message": "EDL21 connection test"
+    },
+    "test_connection_ok": {
+      "message": "Telegram received. OBIS codes: {obis}."
+    },
+    "test_connection_none": {
+      "message": "No telegram within {seconds} s on {port}. Check the reading head, the USB/ser2net connection and the configured port."
+    },
+    "test_connection_not_ready": {
+      "message": "The reader is not running yet."
+    }
   }
 }

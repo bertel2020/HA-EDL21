@@ -9,32 +9,9 @@ from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+from homeassistant.helpers.translation import async_get_translations
 
 from .const import CONF_SERIAL_PORT, DOMAIN, READER_PREFIX, TEST_TIMEOUT
-
-MESSAGES = {
-    "en": {
-        "title": "EDL21 connection test",
-        "ok": "Telegram received. OBIS codes: {obis}.",
-        "none": (
-            "No telegram within {seconds} s on {port}. Check the reading head, "
-            "the USB/ser2net connection and the configured port."
-        ),
-        "not_ready": "The reader is not running yet.",
-    },
-    "de": {
-        "title": "EDL21-Verbindungstest",
-        "ok": "Telegramm empfangen. OBIS-Kennzahlen: {obis}.",
-        "none": (
-            "Kein Telegramm innerhalb von {seconds} s an {port}. Prüfe Lesekopf, "
-            "USB-/ser2net-Verbindung und den konfigurierten Port."
-        ),
-        "not_ready": "Der Leser läuft noch nicht.",
-    },
-}
-
-
-PARALLEL_UPDATES = 0
 
 
 async def async_setup_entry(
@@ -68,19 +45,27 @@ class EDL21TestButton(ButtonEntity):
 
     async def async_press(self) -> None:
         """Run the test."""
-        texts = MESSAGES.get(self.hass.config.language, MESSAGES["en"])
+        texts = await async_get_translations(
+            self.hass, self.hass.config.language, "exceptions", [DOMAIN]
+        )
+
+        def text(key: str, **placeholders: object) -> str:
+            return texts[f"component.{DOMAIN}.exceptions.{key}.message"].format(**placeholders)
+
         api = getattr(self._entry, "runtime_data", None)
         if api is None:
-            message = texts["not_ready"]
+            message = text("test_connection_not_ready")
         elif (obis := await api.async_test()) is None:
-            message = texts["none"].format(
-                seconds=TEST_TIMEOUT, port=self._entry.data[CONF_SERIAL_PORT]
+            message = text(
+                "test_connection_none",
+                seconds=TEST_TIMEOUT,
+                port=self._entry.data[CONF_SERIAL_PORT],
             )
         else:
-            message = texts["ok"].format(obis=", ".join(obis) or "-")
+            message = text("test_connection_ok", obis=", ".join(obis) or "-")
         persistent_notification.async_create(
             self.hass,
             message,
-            title=texts["title"],
+            title=text("test_connection_title"),
             notification_id=f"{DOMAIN}_test_{self._entry.entry_id}",
         )

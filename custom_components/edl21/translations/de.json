@@ -194,5 +194,19 @@
       "title": "Keine Daten vom Stromzähler",
       "description": "EDL21 hat seit über 10 Minuten keine Daten vom Lesekopf an {port} erhalten. Prüfe Lesekopf, USB-/ser2net-Verbindung und den konfigurierten Port. Der Hinweis verschwindet, sobald wieder Daten ankommen."
     }
+  },
+  "exceptions": {
+    "test_connection_title": {
+      "message": "EDL21-Verbindungstest"
+    },
+    "test_connection_ok": {
+      "message": "Telegramm empfangen. OBIS-Kennzahlen: {obis}."
+    },
+    "test_connection_none": {
+      "message": "Kein Telegramm innerhalb von {seconds} s an {port}. Prüfe Lesekopf, USB-/ser2net-Verbindung und den konfigurierten Port."
+    },
+    "test_connection_not_ready": {
+      "message": "Der Leser läuft noch nicht."
+    }
   }
 }

@@ -193,3 +193,18 @@ async def test_diagnostic_sensor_follows_telegrams(hass: HomeAssistant, sml, fre
     async_fire_time_changed(hass)
     await hass.async_block_till_done()
     assert _state(hass, "0a0145_last_telegram").state != first
+
+
+async def test_button_texts_are_translated(hass: HomeAssistant, sml) -> None:
+    """The notification uses the UI language and falls back to English."""
+    entry = MockConfigEntry(domain=DOMAIN, data={"serial_port": "socket://1.2.3.4:2000"})
+    entry.add_to_hass(hass)
+    button = EDL21TestButton(entry)
+    button.hass = hass
+    for language, expected in (("de", "Der Leser läuft noch nicht."), ("fr", "not running yet")):
+        hass.config.language = language
+        with patch(
+            "custom_components.edl21.button.persistent_notification.async_create"
+        ) as notify:
+            await button.async_press()
+        assert expected in notify.call_args.args[1]
