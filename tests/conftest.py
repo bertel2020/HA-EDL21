@@ -19,6 +19,7 @@ def sml():
     with patch("custom_components.edl21.sensor.SmlProtocol") as proto_cls:
         proto = proto_cls.return_value
         proto.connect = AsyncMock()
+        proto.disconnect = AsyncMock()
         proto._impl = MagicMock(  # noqa: SLF001
             _disconnect=AsyncMock(), _reconnect=AsyncMock()
         )

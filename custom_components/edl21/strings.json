@@ -13,7 +13,7 @@
         "title": "Add your EDL21 smart meter",
         "description": "How is the reading head connected?",
         "menu_options": {
-          "usb": "USB / serial device",
+          "serial": "USB / serial device",
           "tcp": "Network (ser2net / TCP)"
         }
       },
@@ -21,11 +21,11 @@
         "title": "Change connection",
         "description": "How is the reading head connected?",
         "menu_options": {
-          "usb": "USB / serial device",
+          "serial": "USB / serial device",
           "tcp": "Network (ser2net / TCP)"
         }
       },
-      "usb": {
+      "serial": {
         "title": "USB / serial device",
         "description": "Select the serial device of the reading head. Prefer the stable /dev/serial/by-id/… entry.",
         "data": {

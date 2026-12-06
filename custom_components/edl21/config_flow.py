@@ -7,7 +7,7 @@ from ipaddress import IPv6Address
 from typing import Any
 from urllib.parse import urlparse
 
-import voluptuous as vol
+import probatio
 from homeassistant.config_entries import (
     SOURCE_RECONFIGURE,
     ConfigEntry,
@@ -38,11 +38,11 @@ CONF_HOST = "host"
 CONF_PORT = "port"
 DEFAULT_TCP_PORT = 2000
 
-USB_SCHEMA = vol.Schema({vol.Required(CONF_SERIAL_PORT): SerialPortSelector()})
-TCP_SCHEMA = vol.Schema(
+USB_SCHEMA = probatio.Schema({probatio.Required(CONF_SERIAL_PORT): SerialPortSelector()})
+TCP_SCHEMA = probatio.Schema(
     {
-        vol.Required(CONF_HOST): TextSelector(),
-        vol.Required(CONF_PORT, default=DEFAULT_TCP_PORT): NumberSelector(
+        probatio.Required(CONF_HOST): TextSelector(),
+        probatio.Required(CONF_PORT, default=DEFAULT_TCP_PORT): NumberSelector(
             NumberSelectorConfig(min=1, max=65535, step=1, mode=NumberSelectorMode.BOX)
         ),
     }
@@ -106,9 +106,9 @@ class EDL21OptionsFlow(OptionsFlowWithReload):
             )
         current = self.config_entry.options.get(CONF_UPDATE_INTERVAL, DEFAULT_UPDATE_INTERVAL)
         change = self.config_entry.options.get(CONF_MIN_CHANGE, DEFAULT_MIN_CHANGE)
-        schema = vol.Schema(
+        schema = probatio.Schema(
             {
-                vol.Required(CONF_UPDATE_INTERVAL, default=current): NumberSelector(
+                probatio.Required(CONF_UPDATE_INTERVAL, default=current): NumberSelector(
                     NumberSelectorConfig(
                         min=1,
                         max=3600,
@@ -117,7 +117,7 @@ class EDL21OptionsFlow(OptionsFlowWithReload):
                         unit_of_measurement="s",
                     )
                 ),
-                vol.Required(CONF_MIN_CHANGE, default=change): NumberSelector(
+                probatio.Required(CONF_MIN_CHANGE, default=change): NumberSelector(
                     NumberSelectorConfig(
                         min=0,
                         max=10000,
@@ -144,13 +144,13 @@ class EDL21ConfigFlow(ConfigFlow, domain=DOMAIN):
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Choose how the reading head is connected."""
-        return self.async_show_menu(step_id="user", menu_options=["usb", "tcp"])
+        return self.async_show_menu(step_id="user", menu_options=["serial", "tcp"])
 
     async def async_step_reconfigure(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Choose the connection type for an existing entry."""
-        return self.async_show_menu(step_id="reconfigure", menu_options=["usb", "tcp"])
+        return self.async_show_menu(step_id="reconfigure", menu_options=["serial", "tcp"])
 
     async def _async_finish(self, serial_port: str) -> ConfigFlowResult | str:
         """Validate and store the port; return an error key on failure."""
@@ -169,7 +169,7 @@ class EDL21ConfigFlow(ConfigFlow, domain=DOMAIN):
             return self._get_reconfigure_entry().data.get(CONF_SERIAL_PORT)
         return None
 
-    async def async_step_usb(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+    async def async_step_serial(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Select a USB / serial device."""
         errors: dict[str, str] = {}
         if user_input is not None:
@@ -181,7 +181,7 @@ class EDL21ConfigFlow(ConfigFlow, domain=DOMAIN):
         if suggested is None and (port := self._current_port()):
             suggested = {} if urlparse(port).scheme else {CONF_SERIAL_PORT: port}
         return self.async_show_form(
-            step_id="usb",
+            step_id="serial",
             data_schema=self.add_suggested_values_to_schema(USB_SCHEMA, suggested),
             errors=errors,
         )

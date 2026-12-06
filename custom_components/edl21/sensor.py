@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import asyncio
 from collections import deque
-from datetime import timedelta
+from collections.abc import Callable
+from datetime import datetime, timedelta
+from typing import Any
 
 from homeassistant.components.sensor import (
     SensorDeviceClass,
@@ -31,6 +33,7 @@ from homeassistant.helpers.dispatcher import (
     async_dispatcher_send,
 )
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+from homeassistant.helpers.typing import StateType
 from homeassistant.util.dt import utcnow
 from serialx import SerialException
 from sml import SmlGetListResponse
@@ -327,7 +330,9 @@ STATIC_OBIS = {
 }
 
 # (description, value function) for the per-meter diagnostic sensors
-DIAGNOSTIC_SENSORS = (
+DIAGNOSTIC_SENSORS: tuple[
+    tuple[SensorEntityDescription, Callable[[EDL21], StateType | datetime]], ...
+] = (
     (
         SensorEntityDescription(
             key="last_telegram",
@@ -413,9 +418,9 @@ class EDL21:
         )
         self.min_change: float = options.get(CONF_MIN_CHANGE, DEFAULT_MIN_CHANGE)
         self.available = True
-        self.last_telegram = None
-        self.reconnects = 0
-        self._telegram_times: deque = deque(maxlen=600)
+        self.last_telegram: datetime | None = None
+        self.reconnects: int = 0
+        self._telegram_times: deque[datetime] = deque(maxlen=600)
         self._waiters: list[asyncio.Future[list[str]]] = []
         # obis -> True if a known sensor exists, False if exposed as unknown
         self.seen_obis: dict[str, bool] = {}
@@ -432,7 +437,7 @@ class EDL21:
         self._async_add_entities: AddConfigEntryEntitiesCallback | None = None
         self._entry_id = config_entry.entry_id
         self._closed = False
-        self._connecting: set[asyncio.Task] = set()
+        self._connecting: set[asyncio.Task[None]] = set()
         self._proto = SmlProtocol(self.serial_port)
         self._proto.add_listener(self.event, ["SmlGetListResponse"])
         LOGGER.debug("Initialized EDL21 on %s", self.serial_port)
@@ -476,14 +481,15 @@ class EDL21:
         if hasattr(impl, "_reconnect"):
             original = impl._reconnect  # noqa: SLF001
 
-            async def guarded(*args, **kwargs):
+            async def guarded(*args: Any, **kwargs: Any) -> None:
                 # pysml only retries after a few error types and may still be
                 # waiting to connect when the entry is unloaded.
                 if self._closed:
                     return
                 self.reconnects += 1
                 task = asyncio.current_task()
-                self._connecting.add(task)
+                if task:
+                    self._connecting.add(task)
                 try:
                     await original(*args, **kwargs)
                 except (OSError, SerialException) as exc:
@@ -519,10 +525,13 @@ class EDL21:
         """Stop reading so unloading or removing the entry frees the port."""
         self._closed = True
         ir.async_delete_issue(self._hass, DOMAIN, self._issue_id)
-        impl = self._proto._impl  # noqa: SLF001
-        impl._running = False  # noqa: SLF001
         for task in list(self._connecting):
             task.cancel()
+        if hasattr(self._proto, "disconnect"):  # pysml >= 0.1.10
+            await self._proto.disconnect()
+            return
+        impl = self._proto._impl  # noqa: SLF001
+        impl._running = False  # noqa: SLF001
         if poll := getattr(impl, "_task", None):  # HTTP polling
             poll.cancel()
         if hasattr(impl, "_disconnect"):
@@ -535,7 +544,7 @@ class EDL21:
             async_dispatcher_send(self._hass, self.signal_availability)
 
     @callback
-    def async_check(self, now=None) -> None:
+    def async_check(self, now: datetime | None = None) -> None:
         """Mark sensors unavailable / raise a repair when no data arrives."""
         age = (utcnow() - (self.last_telegram or self._started)).total_seconds()
         self._set_available(age < AVAILABILITY_TIMEOUT)
@@ -552,7 +561,7 @@ class EDL21:
                 translation_placeholders={"port": self.serial_port},
             )
 
-    def event(self, message_body) -> None:
+    def event(self, message_body: object) -> None:
         """Handle events from pysml."""
         if not isinstance(message_body, SmlGetListResponse):
             return
@@ -622,7 +631,13 @@ class EDL21DiagnosticEntity(SensorEntity):
     _attr_should_poll = False
     _attr_has_entity_name = True
 
-    def __init__(self, api: EDL21, electricity_id: str, description, value_fn) -> None:
+    def __init__(
+        self,
+        api: EDL21,
+        electricity_id: str,
+        description: SensorEntityDescription,
+        value_fn: Callable[[EDL21], StateType | datetime],
+    ) -> None:
         """Initialize the sensor."""
         self._api = api
         self._value_fn = value_fn
@@ -659,7 +674,14 @@ class EDL21Entity(SensorEntity):
     _attr_should_poll = False
     _attr_has_entity_name = True
 
-    def __init__(self, api: EDL21, electricity_id, obis, entity_description, telegram):
+    def __init__(
+        self,
+        api: EDL21,
+        electricity_id: str,
+        obis: str,
+        entity_description: SensorEntityDescription,
+        telegram: dict[str, Any],
+    ) -> None:
         """Initialize an EDL21Entity."""
         self._api = api
         self._electricity_id = electricity_id
@@ -680,7 +702,7 @@ class EDL21Entity(SensorEntity):
         """Run when entity about to be added to hass."""
 
         @callback
-        def handle_telegram(electricity_id, telegram):
+        def handle_telegram(electricity_id: str, telegram: dict[str, Any]) -> None:
             """Update attributes from last received telegram for this object."""
             if self._electricity_id != electricity_id:
                 return
@@ -697,12 +719,12 @@ class EDL21Entity(SensorEntity):
                     self._api.min_change
                     and self.entity_description.device_class == SensorDeviceClass.POWER
                 ):
-                    try:
-                        delta = abs(
-                            float(telegram.get("value")) - float(self._telegram.get("value"))
-                        )
-                    except TypeError, ValueError:
-                        delta = None
+                    new, old = telegram.get("value"), self._telegram.get("value")
+                    delta = (
+                        abs(new - old)
+                        if isinstance(new, (int, float)) and isinstance(old, (int, float))
+                        else None
+                    )
                     if delta is not None and delta < self._api.min_change:
                         return
 

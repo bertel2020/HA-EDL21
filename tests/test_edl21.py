@@ -47,10 +47,10 @@ async def test_config_flow_and_options(hass: HomeAssistant, hass_client) -> None
         resp = await client.post("/api/config/config_entries/flow", json={"handler": DOMAIN})
         flow = await resp.json()
         assert flow["type"] == "menu"
-        assert flow["menu_options"] == ["usb", "tcp"]
+        assert flow["menu_options"] == ["serial", "tcp"]
 
         # both forms must serialize (selectors)
-        for step in ("usb", "tcp"):
+        for step in ("serial", "tcp"):
             resp = await client.post(
                 f"/api/config/config_entries/flow/{flow['flow_id']}",
                 json={"next_step_id": step},
@@ -138,7 +138,7 @@ async def test_reconfigure_usb(hass: HomeAssistant, sml, tmp_path) -> None:
     result = await entry.start_reconfigure_flow(hass)
     assert result["type"] == "menu"
     result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {"next_step_id": "usb"}
+        result["flow_id"], {"next_step_id": "serial"}
     )
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {"serial_port": str(device)}
