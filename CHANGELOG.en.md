@@ -2,6 +2,28 @@
 
 > Deutsche Version: [CHANGELOG.md](CHANGELOG.md)
 
+## Unreleased
+
+### New
+
+- **Documentation:** supported devices, how data is updated, examples, known limitations and removal are described in the README.
+- **Quality scale:** the integration ships a `quality_scale.yaml` self-assessment.
+- **Translations:** the texts of the “Test connection” button are translatable (German and English).
+
+### Changed
+
+- **Start without a connection:** if the reading head is unreachable at startup, Home Assistant reports “will retry” instead of showing the entry as loaded.
+- **Dependencies:** `pysml` 0.1.9 and 0.1.10 are supported (`>=0.1.9,<0.2`), plus `pyserial`, which pysml 0.1.9 needs but does not declare.
+- **Setup:** the step for USB devices is now called `serial`. Unknown URL schemes are rejected as an invalid port.
+- **Reconnects sensor:** it now counts only connections that were actually re-established, not every attempt.
+
+### Fixed
+
+- **Unloading:** telegrams arriving while the entry unloads no longer create orphaned entities.
+- **Diagnostics:** an entry that is not connected is no longer reported as running.
+- **Removing devices:** the “Reading head” device can no longer be deleted. A deleted meter gets its sensors back with its next telegram.
+- **Connection:** unexpected errors while reconnecting no longer end the retries, and the attempts are cleaned up on shutdown.
+
 ## 1.4.1 - 2026-12-03
 
 ### New

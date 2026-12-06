@@ -2,6 +2,28 @@
 
 > English version: [CHANGELOG.en.md](CHANGELOG.en.md)
 
+## Unveröffentlicht
+
+### Neu
+
+- **Dokumentation:** Unterstützte Geräte, Datenaktualisierung, Beispiele, bekannte Einschränkungen und Entfernen der Integration sind im README beschrieben.
+- **Qualitätsskala:** Die Integration enthält eine `quality_scale.yaml` mit Selbsteinschätzung.
+- **Übersetzungen:** Die Texte des Buttons „Verbindung testen“ sind übersetzbar (Deutsch und Englisch).
+
+### Geändert
+
+- **Start ohne Verbindung:** Ist der Lesekopf beim Start nicht erreichbar, meldet Home Assistant „wird erneut versucht“, statt den Eintrag als geladen zu zeigen.
+- **Abhängigkeiten:** `pysml` 0.1.9 und 0.1.10 werden unterstützt (`>=0.1.9,<0.2`), dazu `pyserial`, das pysml 0.1.9 benötigt, aber nicht deklariert.
+- **Einrichtung:** Der Schritt für USB-Geräte heißt jetzt `serial`. Unbekannte URL-Schemata werden als ungültiger Port abgelehnt.
+- **Reconnects-Sensor:** Er zählt nur noch tatsächlich wiederhergestellte Verbindungen, nicht jeden Versuch.
+
+### Behoben
+
+- **Entladen:** Telegramme, die während des Entladens eintreffen, legen keine verwaisten Entities mehr an.
+- **Diagnose:** Ein Eintrag, der nicht verbunden ist, wird nicht mehr als laufend gemeldet.
+- **Geräte entfernen:** Das Gerät „Lesekopf“ lässt sich nicht mehr löschen. Ein gelöschter Zähler bekommt seine Sensoren mit dem nächsten Telegramm zurück.
+- **Verbindung:** Unerwartete Fehler beim Wiederverbinden beenden die Wiederholung nicht mehr, und die Versuche werden beim Herunterfahren sauber beendet.
+
 ## 1.4.1 - 2026-12-03
 
 ### Neu
