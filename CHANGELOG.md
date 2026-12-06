@@ -15,7 +15,7 @@
 - **Sensoren:** Netzfrequenz und Phasenwinkel haben jetzt eine Zustandsklasse und werden in den Langzeitstatistiken geführt; die Netzfrequenz hat die Geräteklasse „Frequenz“.
 - **Leistung:** Jeder Wert wird nur noch an seinen eigenen Sensor gesendet statt an alle.
 - **Start ohne Verbindung:** Ist der Lesekopf beim Start nicht erreichbar, meldet Home Assistant „wird erneut versucht“, statt den Eintrag als geladen zu zeigen.
-- **Abhängigkeiten:** `pysml` 0.1.9 und 0.1.10 werden unterstützt (`>=0.1.9,<0.2`), dazu `pyserial`, das pysml 0.1.9 benötigt, aber nicht deklariert.
+- **Abhängigkeiten:** `pysml` 0.1.9 und 0.1.10 werden unterstützt (`>=0.1.9,<0.2`).
 - **Einrichtung:** Der Schritt für USB-Geräte heißt jetzt `serial`. Unbekannte URL-Schemata werden als ungültiger Port abgelehnt.
 - **Reconnects-Sensor:** Er zählt nur noch tatsächlich wiederhergestellte Verbindungen, nicht jeden Versuch.
 
