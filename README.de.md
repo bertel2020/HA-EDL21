@@ -124,6 +124,76 @@ Unique-IDs bleiben gleich, Historie und Dashboard-Konfiguration bleiben erhalten
 Entities, die Home Assistant für alte Entity-IDs angelegt hat (Kosten-/Vergütungs-
 Sensoren des Energie-Dashboards), bleiben `unavailable` und können gelöscht werden.
 
+## Unterstützte Geräte
+
+Jeder Stromzähler mit optischer **SML**-Schnittstelle (EDL21 / „intelligentes
+Messsystem“), gelesen über einen Lesekopf an USB oder einen ser2net-Server. Für
+Zähler von EFR (SGM-C4) und Iskraemeco gibt es eine Sonderbehandlung (herstellerspezifische
+Kennzahlen werden ausgeblendet); alle anderen SML-Zähler werden allgemein behandelt.
+Das ist keine Liste getesteter Geräte. Zähler, die nur eine D0/IEC-62056-21-ASCII-Schnittstelle
+haben, werden nicht unterstützt.
+
+## Datenaktualisierung
+
+Die Integration arbeitet per Push: Der Zähler sendet regelmäßig Telegramme,
+die Integration liest nur mit. Sensoren werden höchstens einmal pro
+**Aktualisierungsintervall** geschrieben. Kennungen, Versionen und Statuswerte
+werden sofort bei Änderung geschrieben. Der erste Wert nach einem Datenausfall wird
+immer ungefiltert übernommen.
+
+## Beispiele
+
+Die Entity-IDs unten sind Platzhalter; nimm die aus Deiner Installation.
+
+Benachrichtigen, wenn das Haus 5 Minuten lang mehr als 8 kW bezieht:
+
+```yaml
+automation:
+  - alias: Hoher Netzbezug
+    triggers:
+      - trigger: numeric_state
+        entity_id: sensor.smart_meter_summe_der_momentanen_wirkleistung
+        above: 8000
+        for: "00:05:00"
+    actions:
+      - action: notify.notify
+        data:
+          message: "Netzbezug liegt über 8 kW"
+```
+
+Nur die Einspeisung als positive Zahl anzeigen:
+
+```yaml
+template:
+  - sensor:
+      - name: Einspeiseleistung
+        unit_of_measurement: W
+        device_class: power
+        state_class: measurement
+        state: "{{ [0, -(states('sensor.smart_meter_summe_der_momentanen_wirkleistung') | float(0))] | max }}"
+```
+
+## Bekannte Einschränkungen
+
+- Nur Lesen: Die Integration schreibt nie in den Zähler.
+- Nur SML, mit fester Baudrate 9600 (die übliche Rate von Leseköpfen).
+- Keine automatische Erkennung: Ein Lesekopf ist ein allgemeiner USB-Seriell-Adapter und wird deshalb von Hand ausgewählt.
+- Jeder Port lässt sich nur einmal einrichten; Telegramme ohne Server-ID werden ignoriert.
+- Sensoren folgen dem Aktualisierungsintervall. Kurze Spitzen zwischen zwei Aktualisierungen werden nicht erfasst; für sie ein kleines Intervall wählen.
+- Viele Zähler senden aktuelle Leistung oder Detailwerte erst nach Eingabe einer PIN am Zähler. Frage Deinen Messstellenbetreiber.
+- Die Werte sind nicht geeicht und dürfen nicht zur Abrechnung dienen (siehe Haftungsausschluss).
+
+## Integration entfernen
+
+1. **Einstellungen → Geräte & Dienste → EDL21** öffnen, im Drei-Punkte-Menü des
+   Eintrags **Löschen** wählen. Der Leser stoppt, der Port wird freigegeben und der
+   Reparaturhinweis verschwindet.
+2. Das Zähler-Gerät löschen, wenn es ebenfalls verschwinden soll. Die aufgezeichnete
+   Historie behält Home Assistant, bis Du die Entities entfernst.
+3. Bei HACS-Installation **EDL21** in HACS deinstallieren und Home Assistant neu
+   starten. Bei manueller Installation `custom_components/edl21` löschen und neu
+   starten. Danach wird wieder die Core-Integration `edl21` verwendet.
+
 ## Fehlersuche
 
 Den Diagnose-Button **Verbindung testen** drücken: Er wartet bis zu 15 Sekunden auf

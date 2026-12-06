@@ -120,6 +120,75 @@ stay the same, so history and the dashboard configuration are preserved. Entitie
 that Home Assistant created for old entity IDs (cost/compensation sensors of the
 energy dashboard) stay `unavailable` and can be deleted.
 
+## Supported devices
+
+Any electricity meter with an optical **SML** interface (EDL21 / "intelligent
+metering system") read through a reading head on USB or a ser2net server. The
+code has special handling for EFR SGM-C4 and Iskraemeco meters (manufacturer
+specific codes are hidden); all other SML meters are handled generically. This is
+not a list of tested devices. Meters with only a D0/IEC 62056-21 ASCII interface
+are not supported.
+
+## How data is updated
+
+The integration is push based: the meter sends telegrams regularly and the
+integration only reads them. Sensors are written at most once per **update
+interval**. Identifiers, versions and status values are written immediately when
+they change. The first value after a data outage is always taken over unfiltered.
+
+## Examples
+
+The entity IDs below are placeholders; use the ones of your installation.
+
+Notify when the house draws more than 8 kW for 5 minutes:
+
+```yaml
+automation:
+  - alias: High grid power
+    triggers:
+      - trigger: numeric_state
+        entity_id: sensor.smart_meter_sum_active_instantaneous_power
+        above: 8000
+        for: "00:05:00"
+    actions:
+      - action: notify.notify
+        data:
+          message: "Grid power is above 8 kW"
+```
+
+Show only the feed-in as a positive number:
+
+```yaml
+template:
+  - sensor:
+      - name: Feed-in power
+        unit_of_measurement: W
+        device_class: power
+        state_class: measurement
+        state: "{{ [0, -(states('sensor.smart_meter_sum_active_instantaneous_power') | float(0))] | max }}"
+```
+
+## Known limitations
+
+- Only reading: the integration never writes to the meter.
+- Only SML is supported, with a fixed baud rate of 9600 (the usual rate of reading heads).
+- No automatic discovery: a reading head is a generic USB serial adapter, so it is selected by hand.
+- Each port can be configured only once; telegrams without a server ID are ignored.
+- Sensors follow the update interval. Short peaks between two updates are not recorded; use a small interval if you need them.
+- Many meters only send the current power or detailed values after a PIN was entered at the meter. Ask your metering point operator.
+- The values are not calibrated and must not be used for billing (see disclaimer).
+
+## Removing the integration
+
+1. Open **Settings → Devices & services → EDL21**, choose the three-dot menu of the
+   entry and **Delete**. The reader stops, the port is released and the repair issue
+   disappears.
+2. Delete the meter device if it should disappear too. The recorded history is
+   kept by Home Assistant until you remove the entities.
+3. For a HACS installation, uninstall **EDL21** in HACS and restart Home Assistant.
+   For a manual installation, delete `custom_components/edl21` and restart. After
+   that the core `edl21` integration is used again.
+
 ## Troubleshooting
 
 Press **Test connection** (diagnostic button): it waits up to 15 seconds for a
