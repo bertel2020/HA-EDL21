@@ -30,9 +30,11 @@ jobs:
           python-version: "3.14"
           cache: pip
       - name: Install test tools and integration requirements
-        run: python -m pip install pytest-homeassistant-custom-component "pysml==${{ matrix.pysml }}" "bitstring>=5.0" pyserial aiousbwatcher ruff
+        run: python -m pip install pytest-homeassistant-custom-component "pysml==${{ matrix.pysml }}" "bitstring>=5.0" pyserial aiousbwatcher ruff mypy
       - name: Run Ruff
         run: ruff check custom_components tests
+      - name: Run mypy
+        run: mypy
       - name: Run tests
         run: python -m pytest -q
 
