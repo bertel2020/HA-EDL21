@@ -16,6 +16,7 @@ from pytest_homeassistant_custom_component.common import (
 )
 
 from custom_components.edl21.const import DOMAIN
+from custom_components.edl21.diagnostics import async_get_config_entry_diagnostics
 
 POWER = {"objName": "1-0:16.7.0*255", "value": 250, "unit": "W"}
 UNKNOWN = {"objName": "1-0:99.99.9*255", "value": 7, "unit": None}
@@ -173,3 +174,28 @@ async def test_diagnostics_button_and_multiple_meters(hass: HomeAssistant, sml) 
         sml([POWER])
         await task
     assert "1-0:16.7.0*255" in notify.call_args.args[1]
+
+
+async def test_reconfigure_same_port_reloads(hass: HomeAssistant, sml) -> None:
+    """Confirming the unchanged port is not reported as a duplicate."""
+    entry = await _setup(hass)
+    result = await entry.start_reconfigure_flow(hass)
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"next_step_id": "tcp"}
+    )
+    with patch("custom_components.edl21.config_flow._async_validate", return_value=None):
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {"host": "1.2.3.4", "port": 2000}
+        )
+    assert result["type"] == "abort"
+    assert result["reason"] == "reconfigure_successful"
+
+
+async def test_diagnostics_without_runtime_data(hass: HomeAssistant) -> None:
+    """Diagnostics work for an entry that never started."""
+    entry = MockConfigEntry(domain=DOMAIN, data={"serial_port": "socket://1.2.3.4:2000"})
+    entry.add_to_hass(hass)
+    assert await async_get_config_entry_diagnostics(hass, entry) == {
+        "options": {},
+        "running": False,
+    }

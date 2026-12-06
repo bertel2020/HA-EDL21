@@ -16,7 +16,9 @@ async def async_get_config_entry_diagnostics(
     hass: HomeAssistant, config_entry: ConfigEntry
 ) -> dict[str, Any]:
     """Return diagnostics; host, port and meter id are not included."""
-    api: EDL21 = config_entry.runtime_data
+    api: EDL21 | None = getattr(config_entry, "runtime_data", None)
+    if api is None:
+        return {"options": dict(config_entry.options), "running": False}
     scheme = urlparse(api.serial_port).scheme or "serial"
     return {
         "pysml_version": await hass.async_add_executor_job(version, "pysml"),

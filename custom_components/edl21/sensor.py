@@ -426,6 +426,7 @@ class EDL21:
         # obis -> True if a known sensor exists, False if exposed as unknown
         self.seen_obis: dict[str, bool] = {}
         self.serial_port = config_entry.data[CONF_SERIAL_PORT]
+        self.signal_telegram = f"{SIGNAL_EDL21_TELEGRAM}_{config_entry.entry_id}"
         self.signal_availability = f"{SIGNAL_EDL21_AVAILABILITY}_{config_entry.entry_id}"
         self.signal_diagnostics = f"{SIGNAL_EDL21_DIAGNOSTICS}_{config_entry.entry_id}"
         self._issue_id = f"no_data_{config_entry.entry_id}"
@@ -547,7 +548,8 @@ class EDL21:
 
     def event(self, message_body) -> None:
         """Handle events from pysml."""
-        assert isinstance(message_body, SmlGetListResponse)
+        if not isinstance(message_body, SmlGetListResponse):
+            return
         LOGGER.debug("Received sml message on %s: %s", self.serial_port, message_body)
 
         self.last_telegram = utcnow()
@@ -575,7 +577,7 @@ class EDL21:
                 continue
 
             if (electricity_id, obis) in self._registered_obis:
-                async_dispatcher_send(self._hass, SIGNAL_EDL21_TELEGRAM, electricity_id, telegram)
+                async_dispatcher_send(self._hass, self.signal_telegram, electricity_id, telegram)
             elif obis not in self._OBIS_BLACKLIST:
                 entity_description = SENSORS.get(obis)
                 if entity_description is None:
@@ -707,7 +709,7 @@ class EDL21Entity(SensorEntity):
             self.async_write_ha_state()
 
         self.async_on_remove(
-            async_dispatcher_connect(self.hass, SIGNAL_EDL21_TELEGRAM, handle_telegram)
+            async_dispatcher_connect(self.hass, self._api.signal_telegram, handle_telegram)
         )
         self.async_on_remove(
             async_dispatcher_connect(self.hass, self._api.signal_availability, handle_availability)
