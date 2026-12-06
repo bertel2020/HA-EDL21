@@ -31,7 +31,6 @@ from homeassistant.helpers.dispatcher import (
     async_dispatcher_send,
 )
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
-from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.util.dt import utcnow
 from serialx import SerialException
 from sml import SmlGetListResponse
@@ -39,7 +38,6 @@ from sml.asyncio import SmlProtocol
 
 from .const import (
     AVAILABILITY_TIMEOUT,
-    CHECK_INTERVAL,
     CONF_MIN_CHANGE,
     CONF_SERIAL_PORT,
     CONF_UPDATE_INTERVAL,
@@ -380,15 +378,9 @@ async def async_setup_entry(
     config_entry: ConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    """Set up the EDL21 sensor."""
-    api = EDL21(hass, config_entry, async_add_entities)
-    config_entry.runtime_data = api
-    config_entry.async_on_unload(api.disconnect)
-    config_entry.async_on_unload(
-        async_track_time_interval(hass, api.async_check, timedelta(seconds=CHECK_INTERVAL))
-    )
-    api.add_known_meters()
-    await api.connect()
+    """Set up the EDL21 sensors; the reader is created by the integration."""
+    api: EDL21 = config_entry.runtime_data
+    api.attach(async_add_entities)
 
 
 class EDL21:
@@ -413,7 +405,6 @@ class EDL21:
         self,
         hass: HomeAssistant,
         config_entry: ConfigEntry,
-        async_add_entities: AddConfigEntryEntitiesCallback,
     ) -> None:
         """Initialize an EDL21 object."""
         options = config_entry.options
@@ -438,13 +429,19 @@ class EDL21:
         self._registered_obis: set[tuple[str, str]] = set()
         self._diagnostic_ids: set[str] = set()
         self._hass = hass
-        self._async_add_entities = async_add_entities
+        self._async_add_entities: AddConfigEntryEntitiesCallback | None = None
         self._entry_id = config_entry.entry_id
         self._closed = False
         self._connecting: set[asyncio.Task] = set()
         self._proto = SmlProtocol(self.serial_port)
         self._proto.add_listener(self.event, ["SmlGetListResponse"])
         LOGGER.debug("Initialized EDL21 on %s", self.serial_port)
+
+    @callback
+    def attach(self, async_add_entities: AddConfigEntryEntitiesCallback) -> None:
+        """Start creating entities and add the sensors of known meters."""
+        self._async_add_entities = async_add_entities
+        self.add_known_meters()
 
     @callback
     def add_known_meters(self) -> None:
@@ -455,7 +452,7 @@ class EDL21:
             for domain, meter_id in device.identifiers:
                 if domain == DOMAIN and not meter_id.startswith(READER_PREFIX):
                     entities.extend(self._diagnostic_entities(meter_id))
-        if entities:
+        if entities and self._async_add_entities:
             self._async_add_entities(entities)
 
     def _diagnostic_entities(self, electricity_id: str) -> list[SensorEntity]:
@@ -466,6 +463,12 @@ class EDL21:
             EDL21DiagnosticEntity(self, electricity_id, description, value_fn)
             for description, value_fn in DIAGNOSTIC_SENSORS
         ]
+
+    @property
+    def connected(self) -> bool:
+        """Return False if the initial connection attempt failed."""
+        impl = self._proto._impl  # noqa: SLF001
+        return not (hasattr(impl, "_transport") and impl._transport is None)  # noqa: SLF001
 
     async def connect(self) -> None:
         """Connect to an EDL21 reader."""
@@ -565,6 +568,9 @@ class EDL21:
         if self._issue_active:
             self._issue_active = False
             ir.async_delete_issue(self._hass, DOMAIN, self._issue_id)
+
+        if self._async_add_entities is None:  # platform not set up yet
+            return
 
         electricity_id = message_body["serverId"]
 

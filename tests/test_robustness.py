@@ -6,6 +6,7 @@ from datetime import timedelta
 from unittest.mock import MagicMock, patch
 
 import pytest
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
@@ -48,13 +49,15 @@ def test_parses_a_real_telegram() -> None:
     assert (entry["objName"], entry["value"]) == ("1-0:16.7.0*255", 1234)
 
 
-async def test_retries_after_any_connection_error(hass: HomeAssistant) -> None:
+async def test_retries_after_connection_loss(hass: HomeAssistant) -> None:
     """Errors pysml does not handle are retried; unload stops a waiting retry."""
     calls, waiting, release = [], asyncio.Event(), asyncio.Event()
     transport = MagicMock()
     real_sleep = asyncio.sleep
 
     async def sleep(delay, *args):
+        if delay == 1:
+            return
         if delay != 10:
             return await real_sleep(delay, *args)
         if len(calls) >= 2:
@@ -63,12 +66,13 @@ async def test_retries_after_any_connection_error(hass: HomeAssistant) -> None:
 
     async def create(self):
         calls.append(1)
-        if len(calls) <= 2:
+        if len(calls) >= 2:
             raise OSError(errno.EHOSTUNREACH, "No route to host")
         return transport, self
 
     with patch(CREATE, create), patch("sml.asyncio.asyncio.sleep", sleep):
         entry = await _setup(hass)
+        entry.runtime_data._proto._impl.connection_lost(OSError("lost"))  # noqa: SLF001
         async with asyncio.timeout(2):
             await waiting.wait()
         assert len(calls) == 2
@@ -77,6 +81,25 @@ async def test_retries_after_any_connection_error(hass: HomeAssistant) -> None:
         await real_sleep(0.05)
 
     assert len(calls) == 2
+
+
+async def test_setup_retries_when_first_connect_fails(hass: HomeAssistant) -> None:
+    """A failed first connection puts the entry into setup retry, not 'loaded'."""
+    calls = []
+
+    async def create(self):
+        calls.append(1)
+        raise OSError(errno.EHOSTUNREACH, "No route to host")
+
+    with patch(CREATE, create):
+        entry = MockConfigEntry(domain=DOMAIN, data={"serial_port": "socket://meter.invalid:2000"})
+        entry.add_to_hass(hass)
+        assert not await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+        assert entry.state is ConfigEntryState.SETUP_RETRY
+        await asyncio.sleep(0.05)
+
+    assert len(calls) == 1  # no background retry keeps running
 
 
 async def test_unload_stops_http_polling(hass: HomeAssistant) -> None:
