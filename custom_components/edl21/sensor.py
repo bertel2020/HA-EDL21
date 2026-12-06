@@ -449,6 +449,11 @@ class EDL21:
         self.add_known_meters()
 
     @callback
+    def detach(self) -> None:
+        """Stop creating entities, called before the platform is unloaded."""
+        self._async_add_entities = None
+
+    @callback
     def add_known_meters(self) -> None:
         """Create the diagnostic sensors of known meters before any telegram."""
         devices = dr.async_entries_for_config_entry(dr.async_get(self._hass), self._entry_id)
@@ -564,6 +569,8 @@ class EDL21:
     def event(self, message_body: object) -> None:
         """Handle events from pysml."""
         if not isinstance(message_body, SmlGetListResponse):
+            return
+        if self._closed:
             return
         LOGGER.debug("Received sml message on %s: %s", self.serial_port, message_body)
 

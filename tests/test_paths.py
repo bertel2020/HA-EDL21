@@ -11,7 +11,7 @@ from pytest_homeassistant_custom_component.common import (
 )
 from sml import SmlGetListResponse
 
-from custom_components.edl21 import async_remove_config_entry_device
+from custom_components.edl21 import async_remove_config_entry_device, async_unload_entry
 from custom_components.edl21.button import EDL21TestButton
 from custom_components.edl21.config_flow import _async_validate
 from custom_components.edl21.const import DOMAIN
@@ -208,3 +208,23 @@ async def test_button_texts_are_translated(hass: HomeAssistant, sml) -> None:
         ) as notify:
             await button.async_press()
         assert expected in notify.call_args.args[1]
+
+
+async def test_no_entities_created_while_unloading(hass: HomeAssistant, sml) -> None:
+    """A telegram between platform unload and disconnect adds no orphan entities."""
+    entry = await _setup(hass)
+    sml([POWER])
+    before = set(hass.states.async_entity_ids())
+    assert await async_unload_entry(hass, entry)
+    sml([POWER], server_id="0b 02 46")
+    assert set(hass.states.async_entity_ids()) == before
+
+
+async def test_telegram_after_disconnect_is_ignored(hass: HomeAssistant, sml) -> None:
+    """A closed reader drops telegrams."""
+    entry = await _setup(hass)
+    await entry.runtime_data.disconnect()
+    last = entry.runtime_data.last_telegram
+    sml([POWER])
+    assert entry.runtime_data.last_telegram == last
+

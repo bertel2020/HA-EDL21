@@ -18,13 +18,13 @@ PLATFORMS = [Platform.BUTTON, Platform.SENSOR]
 async def async_setup_entry(hass: HomeAssistant, config_entry: ConfigEntry) -> bool:
     """Set up EDL21 integration from a config entry."""
     api = EDL21(hass, config_entry)
-    config_entry.runtime_data = api
     await api.connect()
     if not api.connected:
         await api.disconnect()
         raise ConfigEntryNotReady(
             f"Cannot connect to {config_entry.data[CONF_SERIAL_PORT]}; will retry"
         )
+    config_entry.runtime_data = api
     config_entry.async_on_unload(api.disconnect)
     config_entry.async_on_unload(
         async_track_time_interval(hass, api.async_check, timedelta(seconds=CHECK_INTERVAL))
@@ -35,6 +35,8 @@ async def async_setup_entry(hass: HomeAssistant, config_entry: ConfigEntry) -> b
 
 async def async_unload_entry(hass: HomeAssistant, config_entry: ConfigEntry) -> bool:
     """Unload a config entry."""
+    # No telegram may create entities on a platform that is being unloaded.
+    config_entry.runtime_data.detach()
     return await hass.config_entries.async_unload_platforms(config_entry, PLATFORMS)
 
 

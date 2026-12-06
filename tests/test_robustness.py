@@ -18,6 +18,7 @@ from sml import Crc, SmlBase
 
 from custom_components.edl21.config_flow import _async_validate, _url_host
 from custom_components.edl21.const import DOMAIN
+from custom_components.edl21.diagnostics import async_get_config_entry_diagnostics
 
 CREATE = "sml.asyncio.SmlSerialProtocol._create_connection"
 ENERGY = {"objName": "1-0:1.8.0*255", "value": 100, "unit": "kWh"}
@@ -164,3 +165,17 @@ def test_url_host() -> None:
     assert _url_host("meter.local") == "meter.local"
     assert _url_host("host:2000") is None
     assert _url_host("a/b") is None
+
+
+async def test_diagnostics_while_setup_retries(hass: HomeAssistant) -> None:
+    """A reader that never connected is not reported as running."""
+
+    async def create(self):
+        raise OSError(errno.EHOSTUNREACH, "No route to host")
+
+    with patch(CREATE, create):
+        entry = MockConfigEntry(domain=DOMAIN, data={"serial_port": "socket://meter.invalid:2000"})
+        entry.add_to_hass(hass)
+        await hass.config_entries.async_setup(entry.entry_id)
+    assert entry.state is ConfigEntryState.SETUP_RETRY
+    assert (await async_get_config_entry_diagnostics(hass, entry))["running"] is False
