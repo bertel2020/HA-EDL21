@@ -13,8 +13,14 @@ permissions:
 
 jobs:
   tests:
-    name: Tests
+    name: Tests (pysml ${{ matrix.pysml }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # 0.1.9: shipped with Home Assistant 2026.12, 0.1.10: current release.
+        # The integration uses private pysml attributes, so test both.
+        pysml: ["0.1.9", "0.1.10"]
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
@@ -23,9 +29,8 @@ jobs:
         with:
           python-version: "3.14"
           cache: pip
-      # pysml is pinned to the version Home Assistant 2026.12 ships.
       - name: Install test tools and integration requirements
-        run: python -m pip install pytest-homeassistant-custom-component "pysml==0.1.9" "bitstring>=5.0" pyserial aiousbwatcher ruff
+        run: python -m pip install pytest-homeassistant-custom-component "pysml==${{ matrix.pysml }}" "bitstring>=5.0" pyserial aiousbwatcher ruff
       - name: Run Ruff
         run: ruff check custom_components tests
       - name: Run tests
