@@ -38,7 +38,7 @@ rules:
   reauthentication-flow:
     status: exempt
     comment: The meter needs no authentication.
-  test-coverage: todo
+  test-coverage: done
   # Gold
   devices: done
   diagnostics: done

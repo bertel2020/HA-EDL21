@@ -4,3 +4,4 @@ __pycache__/
 .DS_Store
 config_entry-*.json
 .ruff_cache/
+.coverage
